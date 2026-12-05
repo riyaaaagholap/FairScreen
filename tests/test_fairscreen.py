@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from modules.data_handler import validate_dataset, load_dataset
-from modules.model_training import train_model
+from modules.model_training import train_model, train_random_forest_model, FEATURES
+from modules.explainability import explain_prediction
 from modules.mitigation import train_balanced_model
 from modules.fairness_audit import calculate_group_metrics
 from modules.report_generator import generate_fairness_report
@@ -382,3 +383,74 @@ def test_responsible_ai_recommendations():
 
     assert len(recommendations) == 6
     assert all(isinstance(item, str) for item in recommendations)
+
+
+# ---------------- SHAP EXPLAINABILITY TESTS ----------------
+
+def test_logistic_regression_explanation(valid_dataset):
+    result = train_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES]
+    background = result["X_test"][FEATURES]
+
+    explanation = explain_prediction(result["model"], applicant, background)
+
+    assert len(explanation) == len(FEATURES)
+    assert set(explanation.columns) == {
+        "feature", "value", "contribution", "direction"
+    }
+
+
+def test_random_forest_explanation(valid_dataset):
+    result = train_random_forest_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES]
+    background = result["X_test"][FEATURES]
+
+    explanation = explain_prediction(result["model"], applicant, background)
+
+    assert len(explanation) == len(FEATURES)
+
+
+def test_multiple_applicant_rows_rejected(valid_dataset):
+    result = train_model(valid_dataset)
+    applicants = result["X_test"].iloc[:2][FEATURES]
+    background = result["X_test"][FEATURES]
+
+    with pytest.raises(ValueError):
+        explain_prediction(result["model"], applicants, background)
+
+
+def test_invalid_feature_columns_rejected(valid_dataset):
+    result = train_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES].iloc[:, ::-1]
+    background = result["X_test"][FEATURES]
+
+    with pytest.raises(ValueError):
+        explain_prediction(result["model"], applicant, background)
+
+
+def test_missing_explanation_values_rejected(valid_dataset):
+    result = train_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES].copy()
+    applicant.iloc[0, 0] = float("nan")
+    background = result["X_test"][FEATURES]
+
+    with pytest.raises(ValueError):
+        explain_prediction(result["model"], applicant, background)
+
+
+def test_empty_background_rejected(valid_dataset):
+    result = train_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES]
+    background = result["X_test"][FEATURES].iloc[0:0]
+
+    with pytest.raises(ValueError):
+        explain_prediction(result["model"], applicant, background)
+
+
+def test_unsupported_explanation_model_rejected(valid_dataset):
+    result = train_model(valid_dataset)
+    applicant = result["X_test"].iloc[[0]][FEATURES]
+    background = result["X_test"][FEATURES]
+
+    with pytest.raises(TypeError):
+        explain_prediction(object(), applicant, background)
