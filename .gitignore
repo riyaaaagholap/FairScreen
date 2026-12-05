@@ -1,0 +1,29 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Pytest cache
+.pytest_cache/
+
+# Environment variables
+.env
+
+# macOS files
+.DS_Store
+# IDE files
+.vscode/
+
+# Temporary files
+*.tmp
+*.log
+
+# Local development backups and helper scripts
+app_backup.py
+app_before_applicant_centre.py
+add_applicant_centre.py
+add_auto_scroll.py
+modules/report_generator_backup.py
